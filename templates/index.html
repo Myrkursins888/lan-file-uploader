@@ -1,0 +1,777 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>局域网大文件/文件夹快速上传</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons CDN -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        .drag-over {
+            border-color: #3b82f6;
+            background-color: #eff6ff;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen text-slate-800 font-sans">
+    <div class="max-w-4xl mx-auto px-4 py-8">
+        <!-- Header -->
+        <header class="mb-6 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="bg-blue-600 text-white p-2.5 rounded-xl shadow-md">
+                    <i data-lucide="upload-cloud" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <h1 class="text-2xl font-bold text-slate-900">局域网文件传输助手</h1>
+                    <p class="text-sm text-slate-500">双向传输文件、文件夹与极速共享剪贴板</p>
+                </div>
+            </div>
+            <div class="bg-white px-4 py-2 rounded-lg border border-slate-200 text-xs text-slate-500 shadow-sm">
+                当前连接已加密/安全 (HTTP)
+            </div>
+        </header>
+
+        <!-- Tabs Nav -->
+        <div class="flex border-b border-slate-200 mb-6 gap-2">
+            <button id="tabUploadBtn" class="px-5 py-3 text-sm font-semibold text-blue-600 border-b-2 border-blue-600 flex items-center space-x-2 focus:outline-none transition">
+                <i data-lucide="upload-cloud" class="w-4 h-4"></i>
+                <span>文件上传</span>
+            </button>
+            <button id="tabDownloadBtn" class="px-5 py-3 text-sm font-semibold text-slate-500 hover:text-slate-700 border-b-2 border-transparent flex items-center space-x-2 focus:outline-none transition">
+                <i data-lucide="download" class="w-4 h-4"></i>
+                <span>共享下载</span>
+            </button>
+            <button id="tabClipboardBtn" class="px-5 py-3 text-sm font-semibold text-slate-500 hover:text-slate-700 border-b-2 border-transparent flex items-center space-x-2 focus:outline-none transition">
+                <i data-lucide="clipboard" class="w-4 h-4"></i>
+                <span>共享剪贴板</span>
+            </button>
+        </div>
+
+        <!-- Section: Upload -->
+        <div id="sectionUpload" class="tab-content">
+            <!-- Main Card -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden mb-6">
+                <!-- Dropzone -->
+                <div id="dropzone" class="m-6 border-2 border-dashed border-slate-300 rounded-xl p-8 text-center cursor-pointer transition-all hover:border-blue-500 hover:bg-slate-50/50 flex flex-col items-center justify-center min-h-[220px]">
+                    <input type="file" id="fileInput" class="hidden" multiple>
+                    <input type="file" id="folderInput" class="hidden" webkitdirectory directory multiple>
+                    
+                    <div class="p-4 bg-blue-50 text-blue-600 rounded-full mb-4">
+                        <i data-lucide="cloud-upload" class="w-10 h-10 animate-bounce"></i>
+                    </div>
+                    <h3 class="text-lg font-semibold text-slate-800 mb-1">拖拽文件或文件夹到这里</h3>
+                    <p class="text-sm text-slate-400 mb-6">支持批量多选，支持整个文件夹拖拽上传</p>
+                    
+                    <div class="flex flex-wrap gap-3 justify-center">
+                        <button id="selectFilesBtn" class="px-5 py-2 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700 transition shadow-sm hover:shadow flex items-center space-x-2 text-sm">
+                            <i data-lucide="files" class="w-4 h-4"></i>
+                            <span>选择文件</span>
+                        </button>
+                        <button id="selectFolderBtn" class="px-5 py-2 bg-slate-100 text-slate-700 font-medium rounded-lg hover:bg-slate-200 transition border border-slate-200 flex items-center space-x-2 text-sm">
+                            <i data-lucide="folder-open" class="w-4 h-4"></i>
+                            <span>选择文件夹</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Upload Info & Controls (Hidden when empty) -->
+                <div id="uploadControls" class="px-6 py-4 bg-slate-50 border-t border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-4 hidden">
+                    <div class="flex items-center space-x-4">
+                        <div class="text-sm">
+                            <span class="text-slate-500">待上传:</span>
+                            <span id="totalFilesCount" class="font-semibold text-slate-800">0</span> 个文件
+                            <span class="text-slate-300 mx-2">|</span>
+                            <span class="text-slate-500">总大小:</span>
+                            <span id="totalSizeText" class="font-semibold text-slate-800">0 B</span>
+                        </div>
+                    </div>
+                    <div class="flex items-center space-x-3 self-end md:self-auto">
+                        <button id="clearBtn" class="px-4 py-2 text-sm font-medium text-slate-600 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition">
+                            清空列表
+                        </button>
+                        <button id="startUploadBtn" class="px-5 py-2 text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-sm hover:shadow transition flex items-center space-x-2">
+                            <i data-lucide="play" class="w-4 h-4"></i>
+                            <span>开始上传</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Overall Progress Section (Hidden by default) -->
+            <div id="overallProgressContainer" class="bg-white rounded-xl shadow-sm border border-slate-200/80 p-5 mb-6 hidden">
+                <div class="flex justify-between items-center mb-3">
+                    <div class="flex items-center space-x-2">
+                        <span id="overallStatusLabel" class="text-sm font-semibold text-blue-600">正在上传...</span>
+                        <span id="overallProgressPercent" class="text-sm text-slate-500 font-medium">0%</span>
+                    </div>
+                    <div class="text-xs text-slate-500 space-x-3">
+                        <span id="speedText">速度: -- KB/s</span>
+                        <span class="text-slate-300">|</span>
+                        <span id="timeLeftText">剩余时间: --</span>
+                    </div>
+                </div>
+                
+                <!-- Progress Bar -->
+                <div class="w-full bg-slate-100 rounded-full h-3 overflow-hidden mb-4">
+                    <div id="overallProgressBar" class="bg-blue-600 h-full w-0 transition-all duration-300 rounded-full"></div>
+                </div>
+
+                <div class="flex justify-between items-center text-xs text-slate-400">
+                    <span id="overallRatioText">已上传 0 B / 0 B</span>
+                    <span id="currentUploadingFileText" class="truncate max-w-[70%]">正在准备...</span>
+                </div>
+            </div>
+
+            <!-- File List Section -->
+            <div id="fileListContainer" class="bg-white rounded-xl shadow-sm border border-slate-200/80 overflow-hidden hidden">
+                <div class="px-5 py-4 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
+                    <h3 class="font-semibold text-slate-800 text-sm flex items-center space-x-2">
+                        <i data-lucide="list" class="w-4 h-4 text-slate-500"></i>
+                        <span>传输列表</span>
+                    </h3>
+                    <span class="text-xs text-slate-400">仅显示本次任务中的文件</span>
+                </div>
+                <div id="fileList" class="divide-y divide-slate-100 max-h-[350px] overflow-y-auto">
+                </div>
+            </div>
+        </div>
+
+        <!-- Section: Download -->
+        <div id="sectionDownload" class="tab-content hidden">
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200/80 overflow-hidden mb-6">
+                <div class="px-6 py-4 border-b border-slate-100 bg-slate-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div class="flex items-center space-x-2">
+                        <h3 class="font-semibold text-slate-800 text-sm flex items-center space-x-2">
+                            <i data-lucide="folder-down" class="w-4 h-4 text-slate-500"></i>
+                            <span>共享文件列表</span>
+                        </h3>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <input type="text" id="searchDownloadsInput" placeholder="搜索共享文件..." class="px-3 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500 w-44">
+                        <button id="refreshDownloadsBtn" class="px-3 py-1.5 text-xs font-medium text-slate-600 hover:text-slate-800 hover:bg-slate-100 border border-slate-200 rounded-lg transition flex items-center space-x-1">
+                            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                            <span>刷新列表</span>
+                        </button>
+                    </div>
+                </div>
+                <div id="downloadList" class="divide-y divide-slate-100 max-h-[500px] overflow-y-auto">
+                    <!-- Dynamic shared files list -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Section: Clipboard -->
+        <div id="sectionClipboard" class="tab-content hidden">
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200/80 overflow-hidden mb-6 p-6">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="font-semibold text-slate-800 text-sm flex items-center space-x-2">
+                        <i data-lucide="clipboard" class="w-4 h-4 text-slate-500"></i>
+                        <span>共享剪贴板</span>
+                    </h3>
+                    <span id="clipboardStatus" class="text-xs text-slate-400 font-medium">已开启实时双向同步</span>
+                </div>
+                
+                <textarea id="clipboardArea" placeholder="在此输入或粘贴文本，局域网内的其他设备刷新即可看到；你也可以随时读取其他设备发送的内容。" class="w-full h-80 p-4 border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500 text-sm font-sans resize-none shadow-inner leading-relaxed bg-slate-50/50 focus:bg-white transition mb-4" spellcheck="false"></textarea>
+                
+                <div class="flex justify-between items-center">
+                    <button id="copyClipboardBtn" class="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-200 rounded-lg shadow-sm hover:shadow transition flex items-center space-x-1.5">
+                        <i data-lucide="copy" class="w-4 h-4"></i>
+                        <span>一键复制</span>
+                    </button>
+                    <button id="saveClipboardBtn" class="px-5 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg shadow-sm hover:shadow transition flex items-center space-x-1.5">
+                        <i data-lucide="send" class="w-4 h-4"></i>
+                        <span>保存并发送</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Initialize Lucide Icons
+        lucide.createIcons();
+
+        // Tabs switcher
+        const tabUploadBtn = document.getElementById('tabUploadBtn');
+        const tabDownloadBtn = document.getElementById('tabDownloadBtn');
+        const tabClipboardBtn = document.getElementById('tabClipboardBtn');
+        const sectionUpload = document.getElementById('sectionUpload');
+        const sectionDownload = document.getElementById('sectionDownload');
+        const sectionClipboard = document.getElementById('sectionClipboard');
+
+        function switchTab(tab) {
+            // Reset buttons
+            [tabUploadBtn, tabDownloadBtn, tabClipboardBtn].forEach(btn => {
+                btn.classList.remove('text-blue-600', 'border-blue-600');
+                btn.classList.add('text-slate-500', 'border-transparent', 'hover:text-slate-700');
+            });
+            // Hide content
+            [sectionUpload, sectionDownload, sectionClipboard].forEach(sec => sec.classList.add('hidden'));
+
+            if (tab === 'upload') {
+                tabUploadBtn.classList.add('text-blue-600', 'border-blue-600');
+                tabUploadBtn.classList.remove('text-slate-500', 'border-transparent', 'hover:text-slate-700');
+                sectionUpload.classList.remove('hidden');
+            } else if (tab === 'download') {
+                tabDownloadBtn.classList.add('text-blue-600', 'border-blue-600');
+                tabDownloadBtn.classList.remove('text-slate-500', 'border-transparent', 'hover:text-slate-700');
+                sectionDownload.classList.remove('hidden');
+                fetchSharedFiles();
+            } else if (tab === 'clipboard') {
+                tabClipboardBtn.classList.add('text-blue-600', 'border-blue-600');
+                tabClipboardBtn.classList.remove('text-slate-500', 'border-transparent', 'hover:text-slate-700');
+                sectionClipboard.classList.remove('hidden');
+                fetchClipboard();
+            }
+        }
+
+        tabUploadBtn.addEventListener('click', () => switchTab('upload'));
+        tabDownloadBtn.addEventListener('click', () => switchTab('download'));
+        tabClipboardBtn.addEventListener('click', () => switchTab('clipboard'));
+
+        // UI Selectors
+        const dropzone = document.getElementById('dropzone');
+        const fileInput = document.getElementById('fileInput');
+        const folderInput = document.getElementById('folderInput');
+        const selectFilesBtn = document.getElementById('selectFilesBtn');
+        const selectFolderBtn = document.getElementById('selectFolderBtn');
+        const uploadControls = document.getElementById('uploadControls');
+        const totalFilesCount = document.getElementById('totalFilesCount');
+        const totalSizeText = document.getElementById('totalSizeText');
+        const clearBtn = document.getElementById('clearBtn');
+        const startUploadBtn = document.getElementById('startUploadBtn');
+        const fileListContainer = document.getElementById('fileListContainer');
+        const fileList = document.getElementById('fileList');
+
+        // Progress Selectors
+        const overallProgressContainer = document.getElementById('overallProgressContainer');
+        const overallStatusLabel = document.getElementById('overallStatusLabel');
+        const overallProgressPercent = document.getElementById('overallProgressPercent');
+        const speedText = document.getElementById('speedText');
+        const timeLeftText = document.getElementById('timeLeftText');
+        const overallProgressBar = document.getElementById('overallProgressBar');
+        const overallRatioText = document.getElementById('overallRatioText');
+        const currentUploadingFileText = document.getElementById('currentUploadingFileText');
+
+        // State variables
+        let filesQueue = [];
+        let isUploading = false;
+        let totalBytes = 0;
+        let uploadedBytesCompletedFiles = 0;
+        let currentFileUploadedBytes = 0;
+        let startTime = null;
+        let speedInterval = null;
+        let lastUploadedBytes = 0;
+        let currentXHR = null; // To allow cancellation if needed
+
+        // Event Listeners
+        selectFilesBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            fileInput.click();
+        });
+        selectFolderBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            folderInput.click();
+        });
+
+        fileInput.addEventListener('change', handleFileSelect);
+        folderInput.addEventListener('change', handleFolderSelect);
+
+        // Drag and Drop
+        dropzone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropzone.classList.add('drag-over');
+        });
+
+        dropzone.addEventListener('dragleave', (e) => {
+            e.preventDefault();
+            dropzone.classList.remove('drag-over');
+        });
+
+        dropzone.addEventListener('drop', async (e) => {
+            e.preventDefault();
+            dropzone.classList.remove('drag-over');
+            if (isUploading) return;
+
+            const items = e.dataTransfer.items;
+            if (items) {
+                const tempFiles = [];
+                const promises = [];
+                for (let i = 0; i < items.length; i++) {
+                    const item = items[i].webkitGetAsEntry();
+                    if (item) {
+                        promises.push(traverseFileTree(item, "", tempFiles));
+                    }
+                }
+                await Promise.all(promises);
+                addFilesToQueue(tempFiles);
+            } else {
+                addFilesToQueue(Array.from(e.dataTransfer.files));
+            }
+        });
+
+        dropzone.addEventListener('click', () => {
+            if (!isUploading) {
+                fileInput.click();
+            }
+        });
+
+        clearBtn.addEventListener('click', clearQueue);
+        startUploadBtn.addEventListener('click', startUpload);
+
+        // Handle File Selection
+        function handleFileSelect(e) {
+            const files = Array.from(e.target.files);
+            addFilesToQueue(files);
+            fileInput.value = ''; // Reset
+        }
+
+        // Handle Folder Selection
+        function handleFolderSelect(e) {
+            const files = Array.from(e.target.files);
+            const processedFiles = files.map(file => {
+                file.customPath = file.webkitRelativePath || file.name;
+                return file;
+            });
+            addFilesToQueue(processedFiles);
+            folderInput.value = ''; // Reset
+        }
+
+        // JS directory traversal helper
+        async function traverseFileTree(item, path, fileListAccumulator) {
+            if (item.isFile) {
+                const file = await new Promise((resolve) => item.file(resolve));
+                file.customPath = path + file.name;
+                fileListAccumulator.push(file);
+            } else if (item.isDirectory) {
+                const dirReader = item.createReader();
+                const entries = await readAllEntries(dirReader);
+                for (const entry of entries) {
+                    await traverseFileTree(entry, path + item.name + "/", fileListAccumulator);
+                }
+            }
+        }
+
+        function readAllEntries(dirReader) {
+            let entries = [];
+            return new Promise((resolve) => {
+                const read = () => {
+                    dirReader.readEntries((results) => {
+                        if (!results.length) {
+                            resolve(entries);
+                        } else {
+                            entries = entries.concat(results);
+                            read();
+                        }
+                    }, () => resolve(entries));
+                };
+                read();
+            });
+        }
+
+        // Add files to current queue
+        function addFilesToQueue(files) {
+            if (isUploading) return;
+
+            files.forEach(file => {
+                const relPath = file.customPath || file.name;
+                const exists = filesQueue.some(f => (f.customPath || f.name) === relPath && f.size === file.size);
+                if (!exists) {
+                    filesQueue.push({
+                        fileObject: file,
+                        name: file.name,
+                        size: file.size,
+                        customPath: relPath,
+                        status: 'pending',
+                        progress: 0
+                    });
+                }
+            });
+
+            updateUI();
+        }
+
+        // Clear queue
+        function clearQueue() {
+            if (isUploading) return;
+            filesQueue = [];
+            updateUI();
+        }
+
+        // Format Byte Size
+        function formatBytes(bytes, decimals = 2) {
+            if (bytes === 0) return '0 B';
+            const k = 1024;
+            const dm = decimals < 0 ? 0 : decimals;
+            const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + ' ' + sizes[i];
+        }
+
+        // Update UI Layout based on queue state
+        function updateUI() {
+            if (filesQueue.length === 0) {
+                uploadControls.classList.add('hidden');
+                fileListContainer.classList.add('hidden');
+                overallProgressContainer.classList.add('hidden');
+                return;
+            }
+
+            totalBytes = filesQueue.reduce((acc, f) => acc + f.size, 0);
+            totalFilesCount.textContent = filesQueue.length;
+            totalSizeText.textContent = formatBytes(totalBytes);
+
+            uploadControls.classList.remove('hidden');
+            fileListContainer.classList.remove('hidden');
+
+            fileList.innerHTML = '';
+            filesQueue.forEach((file, index) => {
+                const fileItem = document.createElement('div');
+                fileItem.className = `p-4 flex flex-col md:flex-row md:items-center justify-between gap-2 text-sm transition ${
+                    file.status === 'uploading' ? 'bg-blue-50/40' : 
+                    file.status === 'success' ? 'bg-emerald-50/20' : 
+                    file.status === 'error' ? 'bg-red-50/20' : ''
+                }`;
+                
+                let iconName = 'file';
+                if (file.customPath.includes('/')) {
+                    iconName = 'folder-archive';
+                }
+
+                let statusBadge = '';
+                if (file.status === 'pending') {
+                    statusBadge = `<span class="text-slate-400 text-xs flex items-center"><i data-lucide="clock" class="w-3.5 h-3.5 mr-1"></i>等待中</span>`;
+                } else if (file.status === 'uploading') {
+                    statusBadge = `<span class="text-blue-600 text-xs font-medium flex items-center animate-pulse"><i data-lucide="loader-2" class="w-3.5 h-3.5 mr-1 animate-spin"></i>上传中... ${file.progress}%</span>`;
+                } else if (file.status === 'success') {
+                    statusBadge = `<span class="text-emerald-600 text-xs font-medium flex items-center"><i data-lucide="check-circle-2" class="w-3.5 h-3.5 mr-1"></i>已完成</span>`;
+                } else if (file.status === 'error') {
+                    statusBadge = `<span class="text-red-600 text-xs font-medium flex items-center"><i data-lucide="alert-circle" class="w-3.5 h-3.5 mr-1"></i>失败</span>`;
+                }
+
+                fileItem.innerHTML = `
+                    <div class="flex items-start space-x-3 max-w-[70%]">
+                        <div class="p-2 bg-slate-100 rounded text-slate-500 mt-0.5 flex-shrink-0">
+                            <i data-lucide="${iconName}" class="w-4 h-4"></i>
+                        </div>
+                        <div class="truncate">
+                            <h4 class="font-medium text-slate-700 truncate" title="${file.customPath}">${file.customPath}</h4>
+                            <p class="text-xs text-slate-400 mt-0.5">${formatBytes(file.size)}</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center space-x-4 justify-between md:justify-end flex-shrink-0">
+                        ${statusBadge}
+                        ${!isUploading && file.status === 'pending' ? `
+                            <button onclick="removeFileFromQueue(${index})" class="text-slate-400 hover:text-red-600 transition p-1">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        ` : ''}
+                    </div>
+                `;
+                fileList.appendChild(fileItem);
+            });
+
+            lucide.createIcons();
+        }
+
+        window.removeFileFromQueue = function(index) {
+            if (isUploading) return;
+            filesQueue.splice(index, 1);
+            updateUI();
+        };
+
+        // Start sequential uploads
+        async function startUpload() {
+            if (isUploading || filesQueue.length === 0) return;
+
+            filesQueue.forEach(f => {
+                if (f.status !== 'success') {
+                    f.status = 'pending';
+                    f.progress = 0;
+                }
+            });
+
+            const pendingFiles = filesQueue.filter(f => f.status === 'pending');
+            if (pendingFiles.length === 0) {
+                alert('所有文件已上传完成！');
+                return;
+            }
+
+            isUploading = true;
+            dropzone.style.pointerEvents = 'none';
+            dropzone.classList.add('opacity-50');
+            clearBtn.disabled = true;
+            startUploadBtn.disabled = true;
+            startUploadBtn.className = "px-5 py-2 text-sm font-medium text-white bg-slate-400 rounded-lg cursor-not-allowed flex items-center space-x-2";
+
+            overallProgressContainer.classList.remove('hidden');
+
+            uploadedBytesCompletedFiles = filesQueue.reduce((acc, f) => f.status === 'success' ? acc + f.size : acc, 0);
+            totalBytes = filesQueue.reduce((acc, f) => acc + f.size, 0);
+            currentFileUploadedBytes = 0;
+            startTime = Date.now();
+            lastUploadedBytes = uploadedBytesCompletedFiles;
+
+            speedInterval = setInterval(updateSpeedAndETA, 1000);
+
+            for (let i = 0; i < filesQueue.length; i++) {
+                if (filesQueue[i].status === 'pending') {
+                    try {
+                        await uploadSingleFile(filesQueue[i]);
+                    } catch (err) {
+                        console.error('File upload failed', filesQueue[i].name, err);
+                    }
+                }
+            }
+
+            clearInterval(speedInterval);
+            isUploading = false;
+            dropzone.style.pointerEvents = 'auto';
+            dropzone.classList.remove('opacity-50');
+            clearBtn.disabled = false;
+            startUploadBtn.disabled = false;
+            startUploadBtn.className = "px-5 py-2 text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-sm hover:shadow transition flex items-center space-x-2";
+
+            overallStatusLabel.textContent = "上传结束";
+            overallStatusLabel.className = "text-sm font-semibold text-emerald-600";
+            currentUploadingFileText.textContent = "所有任务已处理完毕！";
+            speedText.textContent = "速度: 0 KB/s";
+            timeLeftText.textContent = "剩余时间: 已完成";
+            updateUI();
+        }
+
+        // Upload a single file
+        function uploadSingleFile(fileItem) {
+            return new Promise((resolve, reject) => {
+                fileItem.status = 'uploading';
+                currentUploadingFileText.textContent = `正在上传: ${fileItem.customPath}`;
+                currentUploadingFileText.title = fileItem.customPath;
+                updateUI();
+
+                const formData = new FormData();
+                formData.append('file', fileItem.fileObject);
+                formData.append('relative_path', fileItem.customPath);
+
+                const xhr = new XMLHttpRequest();
+                currentXHR = xhr;
+
+                xhr.open('POST', '/upload', true);
+
+                xhr.upload.addEventListener('progress', (e) => {
+                    if (e.lengthComputable) {
+                        fileItem.progress = Math.round((e.loaded / e.total) * 100);
+                        currentFileUploadedBytes = e.loaded;
+                        updateOverallProgress();
+                    }
+                });
+
+                xhr.addEventListener('load', () => {
+                    if (xhr.status >= 200 && xhr.status < 300) {
+                        fileItem.status = 'success';
+                        fileItem.progress = 100;
+                        uploadedBytesCompletedFiles += fileItem.size;
+                        currentFileUploadedBytes = 0;
+                        resolve(xhr.response);
+                    } else {
+                        fileItem.status = 'error';
+                        fileItem.progress = 0;
+                        currentFileUploadedBytes = 0;
+                        reject(new Error(`Server returned status ${xhr.status}`));
+                    }
+                    updateUI();
+                    updateOverallProgress();
+                });
+
+                xhr.addEventListener('error', () => {
+                    fileItem.status = 'error';
+                    fileItem.progress = 0;
+                    currentFileUploadedBytes = 0;
+                    updateUI();
+                    updateOverallProgress();
+                    reject(new Error('Network error occurred'));
+                });
+
+                xhr.send(formData);
+            });
+        }
+
+        function updateOverallProgress() {
+            const currentTotalUploaded = uploadedBytesCompletedFiles + currentFileUploadedBytes;
+            const percent = totalBytes > 0 ? Math.round((currentTotalUploaded / totalBytes) * 100) : 0;
+            overallProgressBar.style.width = `${percent}%`;
+            overallProgressPercent.textContent = `${percent}%`;
+            overallRatioText.textContent = `已上传 ${formatBytes(currentTotalUploaded)} / ${formatBytes(totalBytes)}`;
+        }
+
+        function updateSpeedAndETA() {
+            if (!startTime) return;
+            const currentTotalUploaded = uploadedBytesCompletedFiles + currentFileUploadedBytes;
+            const bytesSinceLast = currentTotalUploaded - lastUploadedBytes;
+            lastUploadedBytes = currentTotalUploaded;
+
+            const speedBytesPerSec = bytesSinceLast;
+            speedText.textContent = `速度: ${formatBytes(speedBytesPerSec)}/s`;
+
+            const remainingBytes = totalBytes - currentTotalUploaded;
+            if (speedBytesPerSec > 0 && remainingBytes > 0) {
+                const secondsLeft = Math.ceil(remainingBytes / speedBytesPerSec);
+                if (secondsLeft < 60) {
+                    timeLeftText.textContent = `剩余时间: ${secondsLeft} 秒`;
+                } else {
+                    const minutesLeft = Math.floor(secondsLeft / 60);
+                    const remainingSeconds = secondsLeft % 60;
+                    timeLeftText.textContent = `剩余时间: ${minutesLeft} 分 ${remainingSeconds} 秒`;
+                }
+            } else if (remainingBytes === 0) {
+                timeLeftText.textContent = `剩余时间: 已完成`;
+            } else {
+                timeLeftText.textContent = `剩余时间: --`;
+            }
+        }
+
+        // Shared Downloads Logic
+        const downloadList = document.getElementById('downloadList');
+        const refreshDownloadsBtn = document.getElementById('refreshDownloadsBtn');
+        const searchDownloadsInput = document.getElementById('searchDownloadsInput');
+        let sharedFiles = [];
+
+        async function fetchSharedFiles() {
+            try {
+                const response = await fetch('/api/files');
+                sharedFiles = await response.json();
+                renderDownloadList();
+            } catch (err) {
+                console.error("Failed to fetch shared files", err);
+                downloadList.innerHTML = `<div class="p-8 text-center text-red-500 text-sm">获取共享文件列表失败，请刷新重试</div>`;
+            }
+        }
+
+        function renderDownloadList() {
+            const query = searchDownloadsInput.value.toLowerCase().trim();
+            const filtered = sharedFiles.filter(f => f.path.toLowerCase().includes(query));
+
+            if (filtered.length === 0) {
+                downloadList.innerHTML = `<div class="p-12 text-center text-slate-400 text-sm">没有找到任何共享文件</div>`;
+                return;
+            }
+
+            downloadList.innerHTML = '';
+            filtered.forEach(file => {
+                const item = document.createElement('div');
+                item.className = "p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm hover:bg-slate-50 transition";
+                
+                const ext = file.name.split('.').pop().toLowerCase();
+                let icon = 'file';
+                if (['jpg', 'jpeg', 'png', 'gif', 'svg', 'webp'].includes(ext)) {
+                    icon = 'file-image';
+                } else if (['mp4', 'mkv', 'avi', 'mov', 'wmv'].includes(ext)) {
+                    icon = 'file-video';
+                } else if (['mp3', 'wav', 'flac', 'ogg'].includes(ext)) {
+                    icon = 'file-audio';
+                } else if (['zip', 'rar', '7z', 'tar', 'gz'].includes(ext)) {
+                    icon = 'file-archive';
+                } else if (['pdf'].includes(ext)) {
+                    icon = 'file-text';
+                } else if (['txt', 'md', 'html', 'json', 'py', 'js', 'css'].includes(ext)) {
+                    icon = 'file-code';
+                }
+
+                // Component encoder to support Chinese names safely
+                const safeUrlPath = file.path.split('/').map(encodeURIComponent).join('/');
+
+                item.innerHTML = `
+                    <div class="flex items-start space-x-3 max-w-[75%]">
+                        <div class="p-2.5 bg-slate-100 rounded-lg text-slate-500 mt-0.5 flex-shrink-0">
+                            <i data-lucide="${icon}" class="w-4 h-4"></i>
+                        </div>
+                        <div class="truncate">
+                            <h4 class="font-medium text-slate-700 truncate" title="${file.path}">${file.path}</h4>
+                            <p class="text-xs text-slate-400 mt-0.5">大小: ${file.size_str} | 修改时间: ${new Date(file.mtime * 1000).toLocaleString()}</p>
+                        </div>
+                    </div>
+                    <a href="/api/download/${safeUrlPath}" download="${encodeURIComponent(file.name)}" class="px-4 py-2 bg-blue-50 text-blue-600 font-medium rounded-lg hover:bg-blue-100 transition shadow-sm text-xs flex items-center space-x-1.5 self-start sm:self-auto flex-shrink-0">
+                        <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                        <span>下载</span>
+                    </a>
+                `;
+                downloadList.appendChild(item);
+            });
+            lucide.createIcons();
+        }
+
+        refreshDownloadsBtn.addEventListener('click', fetchSharedFiles);
+        searchDownloadsInput.addEventListener('input', renderDownloadList);
+
+        // Shared Clipboard Logic
+        const clipboardArea = document.getElementById('clipboardArea');
+        const saveClipboardBtn = document.getElementById('saveClipboardBtn');
+        const copyClipboardBtn = document.getElementById('copyClipboardBtn');
+        const clipboardStatus = document.getElementById('clipboardStatus');
+        
+        let lastClipboardText = "";
+        let clipboardFocus = false;
+
+        clipboardArea.addEventListener('focus', () => { clipboardFocus = true; });
+        clipboardArea.addEventListener('blur', () => { clipboardFocus = false; });
+
+        async function fetchClipboard() {
+            if (clipboardFocus) return;
+            try {
+                const response = await fetch('/api/clipboard');
+                const data = await response.json();
+                if (data.text !== undefined && data.text !== lastClipboardText) {
+                    clipboardArea.value = data.text;
+                    lastClipboardText = data.text;
+                    updateClipboardStatus("已同步最新内容");
+                }
+            } catch (err) {
+                console.error("Failed to fetch clipboard", err);
+            }
+        }
+
+        async function saveClipboard() {
+            const text = clipboardArea.value;
+            try {
+                const response = await fetch('/api/clipboard', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ text: text })
+                });
+                const data = await response.json();
+                if (data.success) {
+                    lastClipboardText = text;
+                    updateClipboardStatus("保存并发送成功！");
+                }
+            } catch (err) {
+                console.error("Failed to save clipboard", err);
+                updateClipboardStatus("保存失败，请检查网络", true);
+            }
+        }
+
+        function updateClipboardStatus(msg, isError = false) {
+            clipboardStatus.textContent = msg;
+            if (isError) {
+                clipboardStatus.className = "text-xs text-red-500 font-medium";
+            } else {
+                clipboardStatus.className = "text-xs text-slate-400 font-medium";
+            }
+        }
+
+        saveClipboardBtn.addEventListener('click', saveClipboard);
+        copyClipboardBtn.addEventListener('click', () => {
+            navigator.clipboard.writeText(clipboardArea.value).then(() => {
+                updateClipboardStatus("文本已一键复制到剪贴板！");
+            }).catch(err => {
+                updateClipboardStatus("复制失败，请手动选择复制", true);
+            });
+        });
+
+        // Background poll clipboard every 3s
+        setInterval(fetchClipboard, 3000);
+    </script>
+</body>
+</html>

@@ -1,0 +1,26 @@
+# 运行时产生的上传数据
+uploads/
+
+# PyInstaller 打包产物
+build/
+dist/
+*.zip
+
+# Python 缓存
+__pycache__/
+*.py[cod]
+*$py.class
+
+# 虚拟环境
+.venv/
+venv/
+env/
+
+# 编辑器/IDE
+.vscode/
+.idea/
+.kiro/
+
+# 系统文件
+.DS_Store
+Thumbs.db
